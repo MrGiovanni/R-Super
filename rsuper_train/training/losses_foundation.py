@@ -1428,9 +1428,10 @@ def isolate_tumor(x, diameter, gaussian, gaussian_std, tumor_volume,
     if tumor_volume > 100000:
         assert tumor_volume <= (kernel>0).sum()*1.2, f'Tumor volume should be smaller than the number of voxels in the ball, got {tumor_volume} and {(kernel>0).sum()}'
 
-    if (kernel>0).sum() > tumor_volume:
+    ball_volume = int((kernel>0).sum())
+    if tumor_volume > ball_volume:
         #we tolerate numerical erros within a margin of 0.2
-        tumor_volume = (kernel>0).sum()-1
+        tumor_volume = ball_volume-1
 
     
     # Perform 3D convolution.
@@ -1462,7 +1463,8 @@ def isolate_tumor(x, diameter, gaussian, gaussian_std, tumor_volume,
     if tumor_volume < (50**3):
         assert (masked_volume.sum() > tumor_volume*0.5), f'masked_volume should be within 20% of the tumor volume! got {masked_volume.sum()} and {tumor_volume}'
     if tumor_volume > (6**3):
-        assert (masked_volume.sum() < tumor_volume*((1+diameter_margin)**3)*2), f'masked_volume should be within 20% of the tumor volume! got {masked_volume.sum()} and {tumor_volume} and diameter {diameter}'
+        #compare to the ball, not to the tumor: elongated tumors are much smaller than the ball around them
+        assert (masked_volume.sum() < ball_volume*((1+diameter_margin)**3)*2), f'masked_volume should be close to the ball volume! got {masked_volume.sum()} and {ball_volume} and diameter {diameter}'
 
     # --- Step 3: Multiply the input by the binary ball mask ---
     # x has shape (B, C, H, W, D); expand masked_volume to match.
@@ -1524,7 +1526,7 @@ def isolate_tumor(x, diameter, gaussian, gaussian_std, tumor_volume,
     if tumor_volume < (50**3):
         assert (tumor_mask.sum() > tumor_volume*0.5), f'tumor_mask should have the same volume as the tumor volume, got {tumor_mask.sum()} and {tumor_volume}'
     if tumor_volume > (5**3):
-        assert (tumor_mask.sum() < tumor_volume*((1+volume_margin)**3)*3), f'tumor_mask should have the same volume as the tumor volume, got {tumor_mask.sum()} and {tumor_volume}'
+        assert (tumor_mask.sum() < ball_volume*((1+volume_margin)**3)*3), f'tumor_mask should not be larger than the ball, got {tumor_mask.sum()} and {ball_volume}'
 
     #assert it is binary
     assert (tumor_mask == 0).sum() + (tumor_mask == 1).sum() == tumor_mask.numel(), f'Tumor mask should be binary, got {tumor_mask.sum()}'
